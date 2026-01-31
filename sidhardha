@@ -1,0 +1,436 @@
+{
+ "cells": [
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "c30e9cc8-265a-44cc-be5f-f5d3dc2f353e",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Importing the required Libraries\n",
+    "import pandas as pd\n",
+    "import sqlite"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "7a214fb5-aaef-458d-8083-43c8bb9d516c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Load orders.csv\n",
+    "orders_df = pd.read_csv(r\"C:\\Users\\SANTHOSH\\Downloads\\orders.csv\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "c8a39e0f-f5d8-4198-bca3-ee1fe60b6a02",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Load users.json\n",
+    "users_df = pd.read_json(r\"C:\\Users\\SANTHOSH\\Downloads\\users.json\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "4bb45718-1eb9-423b-be90-8619a785775c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Load restaurants.sql\n",
+    "conn = sqlite3.connect(\"restaurants.db\")\n",
+    "\n",
+    "with open(r\"C:\\Users\\SANTHOSH\\Downloads\\restaurants.sql\", \"r\") as file:\n",
+    "    sql_script = file.read()\n",
+    "conn.executescript(sql_script)\n",
+    "restaurants_df = pd.read_sql(\n",
+    "    \"SELECT * FROM restaurants\", conn\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "ae391a27-3c66-48bf-ae72-5842d993e193",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Merge the Data(left joins)\n",
+    "orders_users_df = pd.merge(\n",
+    "    orders_df,\n",
+    "    users_df,\n",
+    "    on = \"user_id\",\n",
+    "    how = \"left\"\n",
+    ")\n",
+    "final_df = pd.merge(\n",
+    "    orders_users_df,\n",
+    "    restaurants_df,\n",
+    "    on = \"restaurant_id\",\n",
+    "    how = \"left\"\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "aa0c6dfe-f262-4558-958b-7a89c795ffc5",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Save Dataset\n",
+    "final_df.to_csv(\"final_food_delivery_dataset.csv\", index = False)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "ac88a344-9fbd-4a2c-8f50-17159759588a",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Which city has the highest total revenue (total_amount) from Gold members?  \n",
+    "gold_df = final_df[final_df[\"membership\"] == \"Gold\"]\n",
+    "city_gold_revenue = (\n",
+    "    gold_df\n",
+    "    .groupby(\"city\")[\"total_amount\"]\n",
+    "    .sum()\n",
+    "    .reset_index()\n",
+    "    .sort_values(by = \"total_amount\", ascending = False)\n",
+    ")\n",
+    "top_city = city_gold_revenue.iloc[0]\n",
+    "print(\"City with highest total revenue from gold members: \", top_city[\"city\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "5f7b9720-82f0-42a6-9c6a-98bbb048c1fa",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "\n",
+    "# Which cuisine has the highest average order value across all orders?\n",
+    "cuisine_avg_order = (\n",
+    "    final_df.groupby(\"cuisine\")[\"total_amount\"]\n",
+    "    .mean()\n",
+    "    .reset_index()\n",
+    "    .sort_values(by = \"total_amount\", ascending = False)\n",
+    ")\n",
+    "top_cuisine = cuisine_avg_order.iloc[0]\n",
+    "print(\"Cuisine with highest average order value: \", top_cuisine[\"cuisine\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "9bd76a68-b4ee-4c14-aa51-2a22659ccf0a",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# How many distinct users placed orders worth more than ₹1000 in total (sum of all their orders)?\n",
+    "user_total_orders = (\n",
+    "    final_df.groupby(\"user_id\")[\"total_amount\"]\n",
+    "    .sum()\n",
+    "    .reset_index()\n",
+    ")\n",
+    "distinct_users_count = user_total_orders[user_total_orders[\"total_amount\"] > 1000][\"user_id\"].nunique()\n",
+    "print(\"Number of distinct users are: \", distinct_users_count)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "309a2e32-fcfc-4c23-85c0-638d330da924",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "\n",
+    "# Which restaurant rating range generated the highest total revenue?\n",
+    "rating_bins = [3.0, 3.5, 4.0, 4.5, 5.0]\n",
+    "rating_labels = [\"3.0-3.5\", \"3.6-4.0\", \"4.1-4.5\", \"4.6-5.0\"]\n",
+    "final_df[\"rating_range\"] = pd.cut(\n",
+    "    final_df[\"rating\"],\n",
+    "    bins = rating_bins,\n",
+    "    labels = rating_labels,\n",
+    "    include_lowest = True\n",
+    ")\n",
+    "rating_revenue = (\n",
+    "    final_df.groupby(\"rating_range\")[\"total_amount\"]\n",
+    "    .sum()\n",
+    "    .reset_index()\n",
+    "    .sort_values(by = \"total_amount\", ascending = False)\n",
+    ")\n",
+    "top_range = rating_revenue.iloc[0]\n",
+    "print(\"Restaurant rating range that generated highest revenue is: \", top_range[\"rating_range\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "cd603431-1b19-4bb8-ba11-2c15296710fc",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Among Gold members, which city has the highest average order value?\n",
+    "city_avg_order = (\n",
+    "    gold_df.groupby(\"city\")[\"total_amount\"]\n",
+    "    .mean()\n",
+    "    .reset_index()\n",
+    "    .sort_values(by = \"total_amount\", ascending = False)\n",
+    ")\n",
+    "top_city = city_avg_order.iloc[0]\n",
+    "print(\"City with highest average order value by gold members: \", top_city[\"city\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "6fe0aedc-13ee-4a3c-879e-1643b6497d71",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Which cuisine has the lowest number of distinct restaurants but still contributes significant revenue?\n",
+    "cuisine_stats = (\n",
+    "    final_df.groupby(\"cuisine\")\n",
+    "    .agg(\n",
+    "        distinct_restaurants=(\"restaurant_id\", \"nunique\"),\n",
+    "        total_revenue=(\"total_amount\", \"sum\")\n",
+    "    )\n",
+    "    .reset_index()\n",
+    ")\n",
+    "\n",
+    "# Sort by fewest restaurants first, then highest revenue\n",
+    "cuisine_stats_sorted = cuisine_stats.sort_values(\n",
+    "    by=[\"distinct_restaurants\", \"total_revenue\"],\n",
+    "    ascending=[True, False]\n",
+    ")\n",
+    "\n",
+    "# Top cuisine based on the condition\n",
+    "top_cuisine = cuisine_stats_sorted.iloc[0]\n",
+    "\n",
+    "print(\"Cuisine with lowest number of distinct restaurants but still contributes significant revenue: \",top_cuisine[\"cuisine\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14376768-b7a9-4e94-9afe-571428804ee0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# What percentage of total orders were placed by Gold members? (Rounded to nearest integer)\n",
+    "total_orders = len(final_df)\n",
+    "gold_orders = len(final_df[final_df[\"membership\"] == \"Gold\"])\n",
+    "\n",
+    "percentage_gold_orders = round((gold_orders / total_orders) * 100)\n",
+    "\n",
+    "print(\"Percentage of total orders placed by gold members: \",percentage_gold_orders)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "fd5f363c-0eb6-4281-8c16-64b0bec3ca97",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Which restaurant has the highest average order value but less than 20 total orders?\n",
+    "restaurant_stats = (\n",
+    "    final_df.groupby(\"restaurant_name_x\")\n",
+    "    .agg(\n",
+    "        total_orders=(\"order_id\", \"count\"),\n",
+    "        avg_order_value=(\"total_amount\", \"mean\")\n",
+    "    )\n",
+    "    .reset_index()\n",
+    ")\n",
+    "\n",
+    "filtered_restaurants = restaurant_stats[restaurant_stats[\"total_orders\"] < 20]\n",
+    "\n",
+    "top_restaurant = filtered_restaurants.sort_values(\n",
+    "    by=\"avg_order_value\", ascending=False\n",
+    ").iloc[0]\n",
+    "\n",
+    "print(\"Restaurant with highest average order value but less than 20 total orders: \",top_restaurant[\"restaurant_name_x\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "d83aebda-910e-403d-840e-d7695a4a9904",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Which combination contributes the highest revenue?\n",
+    "combo_revenue = (\n",
+    "    final_df.groupby([\"membership\", \"cuisine\"])[\"total_amount\"]\n",
+    "    .sum()\n",
+    "    .reset_index()\n",
+    ")\n",
+    "\n",
+    "filtered_combos = combo_revenue[\n",
+    "    (\n",
+    "        (combo_revenue[\"membership\"] == \"Gold\") & (combo_revenue[\"cuisine\"] == \"Indian\")\n",
+    "    ) |\n",
+    "    (\n",
+    "        (combo_revenue[\"membership\"] == \"Gold\") & (combo_revenue[\"cuisine\"] == \"Italian\")\n",
+    "    ) |\n",
+    "    (\n",
+    "        (combo_revenue[\"membership\"] == \"Regular\") & (combo_revenue[\"cuisine\"] == \"Indian\")\n",
+    "    ) |\n",
+    "    (\n",
+    "        (combo_revenue[\"membership\"] == \"Regular\") & (combo_revenue[\"cuisine\"] == \"Chinese\")\n",
+    "    )\n",
+    "]\n",
+    "\n",
+    "top_combo = filtered_combos.sort_values(\n",
+    "    by=\"total_amount\", ascending=False\n",
+    ").iloc[0]\n",
+    "\n",
+    "print(top_combo[\"membership\"], \"+\", top_combo[\"cuisine\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "70c1a717-100d-4f02-a914-13b97046be08",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# During which quarter of the year is the total revenue highest?\n",
+    "final_df[\"order_date\"] = pd.to_datetime(final_df[\"order_date\"])\n",
+    "\n",
+    "final_df[\"quarter\"] = final_df[\"order_date\"].dt.to_period(\"Q\")\n",
+    "\n",
+    "quarter_revenue = (\n",
+    "    final_df.groupby(\"quarter\")[\"total_amount\"]\n",
+    "    .sum()\n",
+    "    .reset_index()\n",
+    "    .sort_values(by=\"total_amount\", ascending=False)\n",
+    ")\n",
+    "\n",
+    "top_quarter = quarter_revenue.iloc[0]\n",
+    "\n",
+    "print(top_quarter[\"quarter\"])"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "31adbb35-d0ce-468f-838e-c82736125eb5",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# How many total orders were placed by users with Gold membership?\n",
+    "gold_orders_count = final_df[final_df[\"membership\"] == \"Gold\"].shape[0]\n",
+    "\n",
+    "print(gold_orders_count)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "cd36a980-2b45-4eec-8c02-7b1d654f0f4a",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# What is the total revenue (rounded to nearest integer) generated from orders placed in Hyderabad city?\n",
+    "hyderabad_revenue = final_df[final_df[\"city\"] == \"Hyderabad\"][\"total_amount\"].sum()\n",
+    "\n",
+    "print(round(hyderabad_revenue))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "e40cbfb8-5f53-4026-930e-c8ccd3c0ecea",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "\n",
+    "# How many distinct users placed at least one order?\n",
+    "distinct_users = final_df[\"user_id\"].nunique()\n",
+    "\n",
+    "print(distinct_users)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "bec64a4f-e629-446f-832d-585171aad184",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "\n",
+    "# What is the average order value (rounded to 2 decimals) for Gold members?\n",
+    "avg_order_value_gold = final_df[final_df[\"membership\"] == \"Gold\"][\"total_amount\"].mean()\n",
+    "\n",
+    "print(round(avg_order_value_gold, 2))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "96f2c8c4-12e8-47e8-b26f-58c5b023af09",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# How many orders were placed for restaurants with rating ≥ 4.5?\n",
+    "high_rating_orders = final_df[final_df[\"rating\"] >= 4.5].shape[0]\n",
+    "\n",
+    "print(high_rating_orders)\n",
+    "3374"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "cb64abc5-0acd-4813-8cb9-051985ca9e97",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# How many orders were placed in the top revenue city among Gold members only?\n",
+    "top_city = city_gold_revenue.iloc[0][\"city\"]\n",
+    "\n",
+    "orders_count = gold_df[gold_df[\"city\"] == top_city].shape[0]\n",
+    "\n",
+    "print(orders_count)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "ab079a8a-2a77-430e-82d4-1ab16886586c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "\n",
+    "print(len(final_df))"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python [conda env:base] *",
+   "language": "python",
+   "name": "conda-base-py"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.13.9"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
